@@ -85,7 +85,7 @@ try {
 
   // Acceptance panel must report all steps passing.
   const accepts = await page.locator('.accept-step').all();
-  check('验收自检面板包含 5 步', accepts.length === 5, `${accepts.length} 步`);
+  check('验收自检面板包含 7 步', accepts.length === 7, `${accepts.length} 步`);
   const failCount = await page.locator('.accept-step.fail').count();
   check('验收自检全部通过', failCount === 0, `${failCount} 个失败`);
   for (const step of accepts) {

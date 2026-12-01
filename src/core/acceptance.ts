@@ -3,6 +3,14 @@ import { varKey } from './constraints';
 import { SketchDoc, findPoint } from './model';
 import { buildRectangleDoc, buildTwoRectangleDoc, withAdLock, withEqualWidthBridge } from './scenarios';
 import { solveDrag, validateDocument } from './solver';
+import {
+  buildFourByFourLayout,
+  buildRingLayout,
+  planGuillotine,
+  validateLayout,
+  verifyOperations,
+  verifyTree,
+} from './guillotine';
 
 /**
  * Machine-checkable acceptance report. The same results are rendered in the
@@ -200,6 +208,68 @@ export function runAcceptance(): AcceptanceReport {
       moved: bridgedDrag.movedPoints.join(','),
     },
     witness: [],
+  });
+
+  // 6. Guillotine: 4×4 board tiled by four 2×2 parts -> length 8, 3 cuts,
+  //    independently re-derived cut by cut from the original board.
+  const four = buildFourByFourLayout();
+  const fourPlan = planGuillotine(four);
+  const fourTreeCheck = fourPlan.tree ? verifyTree(four, fourPlan.tree) : null;
+  const fourOpCheck = verifyOperations(four, fourPlan.operations);
+  const fourPass =
+    fourPlan.status === 'optimal' &&
+    fourPlan.fullyEnumerated &&
+    fourPlan.cutCount === 3 &&
+    fourPlan.totalLength.eq(f('8')) &&
+    fourPlan.operations[0].length.eq(f('4')) &&
+    Boolean(fourTreeCheck?.ok) &&
+    fourOpCheck.ok &&
+    fourOpCheck.totalLength.eq(f('8')) &&
+    [...fourOpCheck.finishedParts].sort().join(',') === 'R1,R2,R3,R4';
+  steps.push({
+    id: 'guillotine-four-by-four',
+    title: '贯穿裁切 4×4 铺满板：总长度 8、3 刀，独立检查器逐刀核验四件成品',
+    pass: fourPass,
+    details: [
+      `状态：${fourPlan.status}，刀数 ${fourPlan.cutCount}，总长度 ${fourPlan.totalLength.toDisplay()}`,
+      `首刀：${fourPlan.operations[0]?.dir === 'H' ? '水平' : '竖直'} @${fourPlan.operations[0]?.at.toDisplay()}，刀长 ${fourPlan.operations[0]?.length.toDisplay()}`,
+      `逐刀核验：${fourOpCheck.ok ? '通过' : `失败（${fourOpCheck.errors.join('；')}）`}，成品 ${fourOpCheck.finishedParts.join(',')}`,
+    ],
+    stats: {
+      cutCount: fourPlan.cutCount,
+      totalLength: fourPlan.totalLength.toCanonical(),
+      subproblems: fourPlan.subproblems,
+      fullyEnumerated: fourPlan.fullyEnumerated ? 'yes' : 'no',
+    },
+    witness: [],
+  });
+
+  // 7. Guillotine: 6×6 five-part ring is gap-free but has no legal first cut.
+  const ring = buildRingLayout();
+  const ringValid = validateLayout(ring).length === 0;
+  const ringPlan = planGuillotine(ring);
+  const ringPass =
+    ringValid &&
+    ringPlan.status === 'impossible' &&
+    ringPlan.fullyEnumerated &&
+    ringPlan.tree === null &&
+    Boolean(ringPlan.evidence) &&
+    ringPlan.evidence!.triedLines.length > 0 &&
+    ringPlan.evidence!.triedLines.every((line) => !line.legal && line.blockedBy.length > 0);
+  steps.push({
+    id: 'guillotine-ring-rejected',
+    title: '贯穿裁切 6×6 五件环排：铺满不重叠却无合法首刀，穷尽后拒绝并给证据',
+    pass: ringPass,
+    details: [
+      `布局校验：${ringValid ? '通过（不重叠、不越板、铺满）' : '失败'}`,
+      `规划状态：${ringPlan.status}，候选切线 ${ringPlan.evidence?.triedLines.length ?? 0} 条全部穿件内部`,
+      `证据：${ringPlan.evidence?.message ?? '无'}`,
+    ],
+    stats: {
+      triedLines: ringPlan.evidence?.triedLines.length ?? 0,
+      fullyEnumerated: ringPlan.fullyEnumerated ? 'yes' : 'no',
+    },
+    witness: ringPlan.evidence?.triedLines.flatMap((line) => line.blockedBy) ?? [],
   });
 
   return {

@@ -15,6 +15,8 @@ describe('acceptance report', () => {
       'ad-lock-rejects-drag',
       'two-rect-independent',
       'bridge-merges-blocks',
+      'guillotine-four-by-four',
+      'guillotine-ring-rejected',
     ]);
     expect(report.allPassed).toBe(true);
   });

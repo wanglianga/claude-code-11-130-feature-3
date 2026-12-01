@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import Canvas from './ui/Canvas';
 import { AcceptancePanel, DocumentPanel, GeometryPanel, ProjectsPanel } from './ui/panels';
 import { DimensionHint, Inspector, SolvePanel, Toolbar } from './ui/shell';
+import CuttingWorkbench from './ui/cut/CuttingWorkbench';
 import type { DimKind, Tool } from './ui/shell';
 import { ConstraintDialog, DeletePreviewDialog, ImportErrorDialog, WitnessBox } from './ui/dialogs';
 import { actionCreators, initialState, reducer, renderDoc } from './app/reducer';
@@ -71,6 +72,7 @@ export default function App() {
   const [storageNote, setStorageNote] = useState('正在连接 IndexedDB…');
   const [importError, setImportError] = useState<string | null>(null);
   const [acceptance, setAcceptance] = useState(() => runAcceptance());
+  const [view, setView] = useState<'sketch' | 'cut'>('sketch');
   const [canvasSize, setCanvasSize] = useState({ width: 960, height: 720 });
   const sizeRef = useRef(canvasSize);
   sizeRef.current = canvasSize;
@@ -523,6 +525,14 @@ export default function App() {
           <h1>参数草图台</h1>
           <span className="sub">精确有理数 · 线性硬约束 · 分块求解</span>
         </div>
+        <div className="view-switch" role="tablist" aria-label="工作台切换">
+          <button className={view === 'sketch' ? 'active' : ''} onClick={() => setView('sketch')}>
+            约束草图
+          </button>
+          <button className={view === 'cut' ? 'active' : ''} onClick={() => setView('cut')}>
+            贯穿裁切
+          </button>
+        </div>
         <Toolbar
           tool={tool}
           dimKind={dimKind}
@@ -550,6 +560,10 @@ export default function App() {
         </div>
       </header>
 
+      {view === 'cut' ? (
+        <CuttingWorkbench />
+      ) : (
+        <>
       <div className="main">
         <Canvas
           doc={shownDoc}
@@ -714,6 +728,8 @@ export default function App() {
         />
         <AcceptancePanel report={acceptance} onRefresh={() => setAcceptance(runAcceptance())} />
       </aside>
+        </>
+      )}
 
       {dialogOpen && (
         <ConstraintDialog

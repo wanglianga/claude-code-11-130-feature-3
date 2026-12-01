@@ -2,6 +2,7 @@ node_modules/
 dist/
 .npm-cache/
 e2e-report.json
+e2e-cut-report.json
 *.log
 .DS_Store
 *.tsbuildinfo
